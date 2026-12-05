@@ -1,7 +1,7 @@
-# CineVerse: Movie Finder & News Hub
+# CineVerse: Movie Finder
 
 A Streamlit app to search for movie details and subscription streaming
-platforms using Watchmode, and to display recent movie news using NewsAPI.
+platforms using Watchmode.
 
 ## Setup
 
@@ -16,7 +16,6 @@ platforms using Watchmode, and to display recent movie news using NewsAPI.
 
    ```text
    WATCHMODE_API_KEY=your_watchmode_api_key
-   NEWS_API_KEY=your_newsapi_key
    ```
 
 4. Start the app:
@@ -29,8 +28,8 @@ The app downloads movie posters into `downloaded_posters/`. API keys, the
 SQLite database, and downloaded posters are excluded from Git.
 Successful movie searches are recorded in `movies.db`, including the search
 text, title, year, rating, streaming platforms, poster path, and timestamp.
-Movie lookups are cached for one hour and news for 15 minutes using Streamlit's
-built-in cache; no additional cache service or cache API key is needed.
+Movie lookups are cached for one hour using Streamlit's built-in cache; no
+additional cache service or cache API key is needed.
 
 ## Tests
 

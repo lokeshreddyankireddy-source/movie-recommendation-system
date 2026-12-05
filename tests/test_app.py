@@ -23,7 +23,7 @@ class MovieSearchAppTests(unittest.TestCase):
       app_path = Path(__file__).resolve().parents[1] / "app.py"
       with patch.object(database, "DB_NAME", db_path), patch.object(
           api, "fetch_movie_from_watchmode", return_value=movie_result
-      ), patch.object(api, "fetch_movie_news", return_value=[]):
+      ):
         app = AppTest.from_file(str(app_path)).run()
 
         for _ in range(2):

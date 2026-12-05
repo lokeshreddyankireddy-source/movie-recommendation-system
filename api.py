@@ -6,7 +6,6 @@ from dotenv import load_dotenv
 
 load_dotenv()
 WATCHMODE_API_KEY = os.getenv("WATCHMODE_API_KEY")
-NEWS_API_KEY = os.getenv("NEWS_API_KEY")
 
 SAVE_DIRECTORY = "downloaded_posters"
 
@@ -121,47 +120,3 @@ def fetch_movie_from_watchmode(movie_title):
     return _cached_fetch_movie_from_watchmode(movie_title)
   except _MovieLookupError as error:
     return {"error": str(error)}
-
-
-def _fetch_movie_news_uncached():
-  """Fetches recent movie news articles safely from NewsAPI."""
-  news_url = (
-      "https://newsapi.org/v2/everything"
-      "?q=film+OR+cinema+OR+movies&sortBy=publishedAt"
-      f"&apiKey={NEWS_API_KEY}"
-  )
-
-  try:
-    response = requests.get(news_url, timeout=5)
-    if response.status_code != 200:
-      return []
-
-    data = response.json()
-    if not isinstance(data, dict):
-      return []
-
-    raw_articles = data.get("articles", [])
-    if not isinstance(raw_articles, list):
-      return []
-
-    cleaned_articles = []
-    for article in raw_articles:
-      if isinstance(article, dict):
-        title = article.get("title")
-        url = article.get("url")
-        source_name = article.get("source", {}).get("name", "Film News")
-
-        if title and url:
-          cleaned_articles.append(
-              {"title": str(title), "url": str(url), "source": str(source_name)}
-          )
-
-    return cleaned_articles[:5]
-
-  except Exception:
-    return []
-
-
-@st.cache_data(ttl=900, max_entries=1)
-def fetch_movie_news():
-  return _fetch_movie_news_uncached()
