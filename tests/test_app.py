@@ -65,6 +65,7 @@ class MovieSearchAppTests(unittest.TestCase):
           app.text_input[0].set_value("Dune")
           app.button[0].click().run(timeout=15)
           self.assertFalse(app.exception)
+          self.assertEqual(len(app.json), 0)
 
         searches = database.get_all_searches()
 

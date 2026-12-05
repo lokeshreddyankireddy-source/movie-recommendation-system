@@ -31,6 +31,75 @@ def _relative_time(value):
   return f"{hours // 24}d ago"
 
 
+def _format_rating(value, suffix=""):
+  if value is None or value == "":
+    return "Not available"
+  return f"{value}{suffix}"
+
+
+def _content_rating_rows(content_ratings):
+  if isinstance(content_ratings, dict):
+    return [
+        {"Region": str(region).upper(), "Rating": str(rating)}
+        for region, rating in content_ratings.items()
+        if rating is not None
+    ]
+  if isinstance(content_ratings, list):
+    rows = []
+    for item in content_ratings:
+      if not isinstance(item, dict):
+        continue
+      region = item.get("region") or item.get("country") or item.get("country_code")
+      rating = item.get("rating") or item.get("value")
+      if region or rating:
+        rows.append({
+            "Region": str(region or "Unknown").upper(),
+            "Rating": str(rating or "Not available"),
+        })
+    return rows
+  return []
+
+
+def _cast_crew_rows(cast_crew):
+  people = []
+  for person in cast_crew or []:
+    if not isinstance(person, dict):
+      continue
+    name = person.get("full_name") or person.get("name")
+    if not name:
+      continue
+    people.append({
+        "Name": name,
+        "Department": person.get("type") or "Cast / crew",
+        "Role": person.get("role") or "Not listed",
+    })
+  return people
+
+
+def _availability_rows(sources):
+  offer_types = {
+      "sub": "Subscription",
+      "free": "Free",
+      "rent": "Rent",
+      "buy": "Buy",
+  }
+  rows = []
+  for source in sources or []:
+    if not isinstance(source, dict):
+      continue
+    offer_type = str(source.get("type") or "").casefold()
+    rows.append({
+        "Platform": source.get("name") or "Unknown",
+        "Region": source.get("region") or "—",
+        "Offer": offer_types.get(offer_type, offer_type.title() or "Not listed"),
+        "Price": source.get("price") if source.get("price") is not None else "—",
+        "Quality": source.get("quality") or source.get("format") or "—",
+        "Expires": source.get("expires_at") or "—",
+        "Watch": source.get("web_url"),
+    })
+  return rows
+
+
 def _render_movie(result):
   poster_path = result.get("poster_path")
   poster_url = (
@@ -49,12 +118,24 @@ def _render_movie(result):
 
   with col2:
     st.markdown(f"### {result.get('title', 'Unknown title')}")
-    st.write(f"**Release year:** {result.get('year') or 'N/A'}")
-    st.write(f"**User rating:** {result.get('user_rating') or 'N/A'} / 10")
-    st.write(f"**Critic score:** {result.get('critic_score') or 'N/A'} / 100")
-    st.write(f"**Runtime:** {result.get('runtime_minutes') or 'N/A'} minutes")
-    st.write(f"**Release date:** {result.get('release_date') or 'N/A'}")
-    st.write(f"**Genres:** {', '.join(result.get('genres') or []) or 'N/A'}")
+    details = [
+        str(result.get("year")) if result.get("year") else "Year unknown",
+        f"{result['runtime_minutes']} min"
+        if result.get("runtime_minutes") else "Runtime unknown",
+        result.get("release_date") or "Release date unknown",
+    ]
+    st.caption(" · ".join(details))
+    rating_col1, rating_col2 = st.columns(2)
+    rating_col1.metric(
+        "User rating",
+        _format_rating(result.get("user_rating"), " / 10"),
+    )
+    rating_col2.metric(
+        "Critic score",
+        _format_rating(result.get("critic_score"), " / 100"),
+    )
+    genres = result.get("genres") or []
+    st.write(f"**Genres:** {', '.join(map(str, genres)) or 'Not listed'}")
     st.caption(
         "Availability last checked: "
         + _relative_time(result.get("last_sources_refresh_at"))
@@ -77,32 +158,67 @@ def _render_movie(result):
           )
           st.rerun()
 
-  with st.expander("More Watchmode metadata"):
+  with st.expander("Movie details"):
     if result.get("plot_overview"):
+      st.subheader("Overview")
       st.write(result["plot_overview"])
+
+    st.subheader("Streaming options")
+    availability = _availability_rows(result.get("sources"))
+    if availability:
+      st.dataframe(
+          availability,
+          column_config={
+              "Watch": st.column_config.LinkColumn(
+                  "Watch",
+                  display_text="Open provider",
+              ),
+          },
+          hide_index=True,
+          width="stretch",
+      )
+    else:
+      st.info("No streaming options are currently listed.")
+
     st.subheader("Content ratings")
-    st.json(result.get("content_ratings") or {})
+    content_ratings = _content_rating_rows(result.get("content_ratings"))
+    if content_ratings:
+      st.dataframe(content_ratings, hide_index=True, width="stretch")
+    else:
+      st.caption("No content ratings are available.")
+
     st.subheader("Cast and crew")
-    if result.get("cast_crew"):
-      st.json(result["cast_crew"])
+    people = _cast_crew_rows(result.get("cast_crew"))
+    if people:
+      st.dataframe(people, hide_index=True, width="stretch")
     else:
-      st.info("No cast or crew data available.")
-    st.subheader("Streaming availability")
-    if result.get("sources"):
-      st.json(result["sources"])
-    else:
-      st.info("No streaming sources found.")
+      st.caption("No cast or crew details are available.")
+
+    st.subheader("Story profile")
+    moods = result.get("moods") or []
+    st.write(f"**Moods:** {', '.join(map(str, moods)) or 'Not inferred'}")
+    story = result.get("story_dna") or {}
+    st.write(
+        f"**Protagonist:** {story.get('protagonist_type') or 'Not inferred'}"
+    )
+    st.write(f"**Ending:** {story.get('ending_type') or 'Not inferred'}")
+    tropes = story.get("tropes") or []
+    st.write(f"**Story tropes:** {', '.join(map(str, tropes)) or 'Not inferred'}")
+
+    similar_titles = result.get("similar_titles") or []
     st.subheader("Similar titles")
-    st.write(result.get("similar_titles") or "No similar titles listed.")
+    if similar_titles:
+      st.write(", ".join(map(str, similar_titles)))
+      st.caption("Watchmode title IDs")
+    else:
+      st.caption("No similar titles are listed.")
+
     if result.get("backdrop_url"):
+      st.subheader("Artwork")
       st.image(result["backdrop_url"], caption="Backdrop")
     if result.get("trailer_url"):
+      st.subheader("Trailer")
       st.video(result["trailer_url"])
-    st.subheader("Mood and story features")
-    st.write(f"Moods: {', '.join(result.get('moods') or []) or 'Not inferred'}")
-    st.json(result.get("story_dna") or {})
-    st.subheader("Watchmode response")
-    st.json(result.get("watchmode_metadata") or {})
 
 
 def _render_search_tab():
@@ -166,12 +282,19 @@ def _render_recommendation_tab():
     st.markdown(f"### {movie['title']} ({movie.get('year') or 'N/A'})")
     st.write(f"**Explainable score:** {scores['final']:.2f} / 100")
     with st.expander("Why this?"):
+      source_movie = breakdown["source_movie"]
+      st.caption(
+          f"Compared with {source_movie['title']} · "
+          f"{breakdown['formula']}"
+      )
       for engine in ("content", "availability", "context"):
-        st.markdown(
-            f"**{engine.title()} ({scores[engine]:.2f}/100):** "
-            f"{breakdown['why'][engine]}"
+        weight = breakdown["weights"][engine]
+        st.markdown(f"**{engine.title()} · {scores[engine]:.2f}/100**")
+        st.write(breakdown["why"][engine])
+        st.caption(
+            f"Weight: {weight:.0%} · Evidence: "
+            + "; ".join(breakdown["evidence"][engine])
         )
-      st.json(breakdown)
     col1, col2, col3, col4, col5 = st.columns(5)
     movie_id = movie["id"]
     if col1.button("Interested", key=f"clicked-{index}-{movie_id}"):

@@ -26,7 +26,7 @@ st.caption(
 st.subheader("Top searches")
 top_searches = database.get_search_analytics()
 if top_searches:
-  st.dataframe(top_searches, use_container_width=True, hide_index=True)
+  st.dataframe(top_searches, width="stretch", hide_index=True)
 else:
   st.info("No searches have been recorded.")
 
@@ -48,6 +48,6 @@ if st.button("Refresh stale sources for top 50"):
 st.subheader("Signals associated with finished watches")
 conversions = database.get_signal_conversion_stats()
 if conversions:
-  st.dataframe(conversions, use_container_width=True, hide_index=True)
+  st.dataframe(conversions, width="stretch", hide_index=True)
 else:
   st.info("No user signals have been recorded.")
