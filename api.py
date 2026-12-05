@@ -1,6 +1,7 @@
 import os
 
 import requests
+import streamlit as st
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -10,7 +11,7 @@ NEWS_API_KEY = os.getenv("NEWS_API_KEY")
 SAVE_DIRECTORY = "downloaded_posters"
 
 
-def fetch_movie_from_watchmode(movie_title):
+def _fetch_movie_from_watchmode_uncached(movie_title):
   if not os.path.exists(SAVE_DIRECTORY):
     os.makedirs(SAVE_DIRECTORY)
 
@@ -103,7 +104,26 @@ def fetch_movie_from_watchmode(movie_title):
     return {"error": f"An unexpected error occurred: {str(e)}"}
 
 
-def fetch_movie_news():
+class _MovieLookupError(Exception):
+  pass
+
+
+@st.cache_data(ttl=3600, max_entries=256)
+def _cached_fetch_movie_from_watchmode(movie_title):
+  result = _fetch_movie_from_watchmode_uncached(movie_title)
+  if "error" in result:
+    raise _MovieLookupError(result["error"])
+  return result
+
+
+def fetch_movie_from_watchmode(movie_title):
+  try:
+    return _cached_fetch_movie_from_watchmode(movie_title)
+  except _MovieLookupError as error:
+    return {"error": str(error)}
+
+
+def _fetch_movie_news_uncached():
   """Fetches recent movie news articles safely from NewsAPI."""
   news_url = (
       "https://newsapi.org/v2/everything"
@@ -140,3 +160,8 @@ def fetch_movie_news():
 
   except Exception:
     return []
+
+
+@st.cache_data(ttl=900, max_entries=1)
+def fetch_movie_news():
+  return _fetch_movie_news_uncached()

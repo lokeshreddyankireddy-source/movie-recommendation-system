@@ -7,6 +7,10 @@ import api
 
 
 class MovieApiTests(unittest.TestCase):
+  def setUp(self):
+    api._cached_fetch_movie_from_watchmode.clear()
+    api.fetch_movie_news.clear()
+
   def test_fetch_movie_returns_details_and_saves_poster(self):
     search_response = Mock(
         status_code=200,
@@ -33,8 +37,9 @@ class MovieApiTests(unittest.TestCase):
     with tempfile.TemporaryDirectory() as directory:
       with patch.object(api, "SAVE_DIRECTORY", directory), patch.object(
           api.requests, "get", side_effect=[search_response, detail_response, poster_response]
-      ):
+      ) as mock_get:
         result = api.fetch_movie_from_watchmode("Example Movie")
+        cached_result = api.fetch_movie_from_watchmode("Example Movie")
 
       self.assertEqual(
           result,
@@ -50,16 +55,21 @@ class MovieApiTests(unittest.TestCase):
           Path(result["poster_path"]).read_bytes(),
           b"poster bytes",
       )
+      self.assertEqual(cached_result, result)
+      self.assertEqual(mock_get.call_count, 3)
 
   def test_fetch_movie_reports_no_match(self):
     response = Mock(
         status_code=200,
         json=Mock(return_value={"title_results": []}),
     )
-    with patch.object(api.requests, "get", return_value=response):
+    with patch.object(api.requests, "get", return_value=response) as mock_get:
       result = api.fetch_movie_from_watchmode("Missing Movie")
+      second_result = api.fetch_movie_from_watchmode("Missing Movie")
 
     self.assertEqual(result, {"error": "No movie found matching 'Missing Movie'."})
+    self.assertEqual(second_result, result)
+    self.assertEqual(mock_get.call_count, 2)
 
   def test_fetch_movie_news_returns_at_most_five_articles(self):
     articles = [
@@ -74,8 +84,9 @@ class MovieApiTests(unittest.TestCase):
         status_code=200,
         json=Mock(return_value={"articles": articles}),
     )
-    with patch.object(api.requests, "get", return_value=response):
+    with patch.object(api.requests, "get", return_value=response) as mock_get:
       result = api.fetch_movie_news()
+      cached_result = api.fetch_movie_news()
 
     self.assertEqual(len(result), 5)
     self.assertEqual(result[0], {
@@ -83,6 +94,8 @@ class MovieApiTests(unittest.TestCase):
         "url": "https://example.test/0",
         "source": "Film Desk",
     })
+    self.assertEqual(cached_result, result)
+    self.assertEqual(mock_get.call_count, 1)
 
 
 if __name__ == "__main__":

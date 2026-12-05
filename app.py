@@ -1,8 +1,12 @@
+import sqlite3
+
 import streamlit as st
 
 from api import fetch_movie_from_watchmode, fetch_movie_news
+import database
 
 st.set_page_config(page_title="CineVerse Hub", page_icon="🎬", layout="centered")
+database.init_db()
 
 st.title("🎬 CineVerse: Movie Finder & News Hub")
 
@@ -20,6 +24,20 @@ with tab1:
       if "error" in result:
         st.error(result["error"])
       else:
+        try:
+          database.save_movie_to_db(
+              title=result["title"],
+              year=result["year"],
+              rating=result["rating"],
+              poster_path=result["poster_path"],
+              platforms=result["platforms"],
+              query=movie_query,
+          )
+        except sqlite3.Error as error:
+          st.error(f"Movie details loaded, but saving the search failed: {error}")
+        else:
+          st.success("Movie details and metadata saved.")
+
         col1, col2 = st.columns([1, 1])
 
         with col1:
