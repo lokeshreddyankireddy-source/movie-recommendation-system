@@ -5,11 +5,25 @@ from unittest.mock import patch
 
 import api
 import database
+import movie_service
 from streamlit.testing.v1 import AppTest
 
 
 class MovieSearchAppTests(unittest.TestCase):
+  def test_admin_page_renders_on_its_registered_route(self):
+    with tempfile.TemporaryDirectory() as directory:
+      db_path = str(Path(directory) / "admin_movies.db")
+      app_path = Path(__file__).resolve().parents[1] / "app.py"
+      with patch.object(database, "DB_NAME", db_path):
+        app = AppTest.from_file(str(app_path)).run(timeout=15)
+        app.switch_page("pages/admin.py").run(timeout=15)
+
+    self.assertFalse(app.exception)
+    self.assertEqual(app.title[0].value, "Discovery Admin")
+
   def test_each_successful_search_saves_all_movie_metadata(self):
+    movie_service.clear_memory_cache()
+    api._cached_fetch_movie_from_watchmode.clear()
     movie_result = {
         "title": "Dune",
         "year": 2021,

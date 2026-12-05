@@ -26,21 +26,23 @@ platforms using Watchmode.
 
 The app downloads movie posters into `downloaded_posters/`. API keys, the
 SQLite database, and downloaded posters are excluded from Git.
-Successful movie searches are recorded in `movies.db`, including the search
-text, title, plot, runtime, release date, genres, user and critic ratings,
-content ratings, artwork URLs, trailer, similar-title IDs, cast and crew,
-streaming sources, and the complete Watchmode response.
-Movie lookups are cached for one hour using Streamlit's built-in cache; no
-additional cache service or cache API key is needed.
+Movies are stored once in a canonical SQLite catalog keyed by Watchmode ID.
+Search events are stored separately, streaming offers can be refreshed without
+re-fetching full details, and Watchmode calls/estimated credit costs are
+recorded. Lookups check a one-hour in-process cache and then the catalog;
+availability is refreshed after 24 hours. No cache service or cache API key is
+needed.
 
-Each search first obtains a Watchmode title ID, then makes one title-details
-request with `sources` and `cast-crew` appended. Watchmode charges one credit
-for the details request plus one for each appended dataset; the initial search
-is a separate request.
+The Discover page includes movie search, explainable recommendations, and
+TF-IDF semantic search. The Admin page is available at `/admin`; it reports
+popular searches, cache/database usage, API credits, signal outcomes, and can
+refresh stale streaming sources for the top 50 searched titles. See
+[MIGRATION.md](./MIGRATION.md) and [V2_DESIGN.md](./V2_DESIGN.md) for the
+catalog migration and engine details.
 
 ## Tests
 
-Run the unit tests with:
+Run the unit tests (5 V1 regression tests plus focused V2 tests) with:
 
 ```powershell
 python -m unittest discover -s tests -v

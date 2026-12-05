@@ -4,11 +4,22 @@ from pathlib import Path
 from unittest.mock import Mock, call, patch
 
 import api
+import database
 
 
 class MovieApiTests(unittest.TestCase):
   def setUp(self):
     api._cached_fetch_movie_from_watchmode.clear()
+    self.temp_directory = tempfile.TemporaryDirectory()
+    self.addCleanup(self.temp_directory.cleanup)
+    self.database_patch = patch.object(
+        database,
+        "DB_NAME",
+        str(Path(self.temp_directory.name) / "api_usage.db"),
+    )
+    self.database_patch.start()
+    self.addCleanup(self.database_patch.stop)
+    database.init_db()
 
   def test_fetch_movie_returns_full_metadata_and_caches_it(self):
     cast = [
@@ -108,6 +119,8 @@ class MovieApiTests(unittest.TestCase):
       )
       self.assertEqual(cached_result, result)
       self.assertEqual(mock_get.call_count, 3)
+      self.assertEqual(api.get_last_lookup_source(), "cache")
+      self.assertEqual(database.get_api_usage_summary()["credits"], 4)
       self.assertEqual(
           mock_get.call_args_list[1],
           call(
@@ -130,6 +143,21 @@ class MovieApiTests(unittest.TestCase):
     self.assertEqual(result, {"error": "No movie found matching 'Missing Movie'."})
     self.assertEqual(second_result, result)
     self.assertEqual(mock_get.call_count, 2)
+
+  def test_sources_refresh_uses_one_credit_and_logs_its_endpoint(self):
+    sources = [{"name": "Stream A", "type": "sub", "region": "US"}]
+    with patch.object(
+        api.requests,
+        "get",
+        return_value=Mock(status_code=200, json=Mock(return_value=sources)),
+    ) as mock_get:
+      result = api.fetch_movie_sources(123)
+
+    self.assertEqual(result, sources)
+    self.assertIn("/title/123/sources/", mock_get.call_args.args[0])
+    summary = database.get_api_usage_summary()
+    self.assertEqual(summary["call_count"], 1)
+    self.assertEqual(summary["credits"], 1)
 
 
 if __name__ == "__main__":
