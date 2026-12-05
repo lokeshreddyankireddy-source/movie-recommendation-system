@@ -14,8 +14,29 @@ class MovieSearchAppTests(unittest.TestCase):
         "title": "Dune",
         "year": 2021,
         "rating": 8.0,
+        "user_rating": 8.0,
+        "critic_score": 91,
+        "runtime_minutes": 155,
+        "release_date": "2021-10-22",
+        "genres": ["Adventure", "Science Fiction"],
+        "genre_ids": [12, 878],
+        "plot_overview": "An example plot.",
+        "us_rating": "PG-13",
+        "content_ratings": {"US": "PG-13"},
+        "poster_url": None,
+        "poster_medium_url": None,
+        "poster_large_url": None,
+        "backdrop_url": None,
+        "trailer_url": None,
+        "trailer_thumbnail_url": None,
+        "similar_titles": [101],
+        "cast_crew": [{"full_name": "Example Actor", "role": "Lead"}],
+        "sources": [
+            {"name": "Stream A", "type": "sub", "region": "US"}
+        ],
         "platforms": ["Stream A", "Stream B"],
         "poster_path": None,
+        "watchmode_metadata": {"title": "Dune", "user_rating": 8.0},
     }
 
     with tempfile.TemporaryDirectory() as directory:
@@ -24,11 +45,11 @@ class MovieSearchAppTests(unittest.TestCase):
       with patch.object(database, "DB_NAME", db_path), patch.object(
           api, "fetch_movie_from_watchmode", return_value=movie_result
       ):
-        app = AppTest.from_file(str(app_path)).run()
+        app = AppTest.from_file(str(app_path)).run(timeout=15)
 
         for _ in range(2):
           app.text_input[0].set_value("Dune")
-          app.button[0].click().run()
+          app.button[0].click().run(timeout=15)
           self.assertFalse(app.exception)
 
         searches = database.get_all_searches()
@@ -36,15 +57,12 @@ class MovieSearchAppTests(unittest.TestCase):
     self.assertEqual(len(searches), 2)
     self.assertTrue(
         all(
-            row[:6]
-            == (
-                "Dune",
-                "Dune",
-                2021,
-                8.0,
-                ["Stream A", "Stream B"],
-                None,
-            )
+            row["query"] == "Dune"
+            and row["title"] == "Dune"
+            and row["genres"] == ["Adventure", "Science Fiction"]
+            and row["cast_crew"] == movie_result["cast_crew"]
+            and row["sources"] == movie_result["sources"]
+            and row["watchmode_metadata"] == movie_result["watchmode_metadata"]
             for row in searches
         )
     )

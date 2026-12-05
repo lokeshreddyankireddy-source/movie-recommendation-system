@@ -27,9 +27,16 @@ platforms using Watchmode.
 The app downloads movie posters into `downloaded_posters/`. API keys, the
 SQLite database, and downloaded posters are excluded from Git.
 Successful movie searches are recorded in `movies.db`, including the search
-text, title, year, rating, streaming platforms, poster path, and timestamp.
+text, title, plot, runtime, release date, genres, user and critic ratings,
+content ratings, artwork URLs, trailer, similar-title IDs, cast and crew,
+streaming sources, and the complete Watchmode response.
 Movie lookups are cached for one hour using Streamlit's built-in cache; no
 additional cache service or cache API key is needed.
+
+Each search first obtains a Watchmode title ID, then makes one title-details
+request with `sources` and `cast-crew` appended. Watchmode charges one credit
+for the details request plus one for each appended dataset; the initial search
+is a separate request.
 
 ## Tests
 
